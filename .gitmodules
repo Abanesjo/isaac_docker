@@ -1,0 +1,6 @@
+[submodule "isaacsim"]
+	path = isaacsim
+	url = https://github.com/isaac-sim/IsaacSim
+[submodule "isaaclab"]
+	path = isaaclab
+	url = https://github.com/isaac-sim/IsaacLab
