@@ -29,8 +29,18 @@ ENV PRIVACY_CONSENT=Y
 ENV OMNI_KIT_ALLOW_ROOT=1
 
 COPY isaacsim /root/isaacsim
+COPY isaaclab /root/isaaclab
 
 WORKDIR /root/isaacsim
+RUN touch .eula_accepted && ./build.sh
+
+ENV ISAACSIM_PATH=/root/isaacsim/_build/linux-x86_64/release
+ENV ISAACSIM_PYTHON_EXE=${ISAACSIM_PATH}/python.sh
+ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/root/isaacsim/_build/linux-x86_64/release/exts/isaacsim.ros2.bridge/humble/lib
+
+WORKDIR /root/isaaclab
+RUN ln -s ../isaacsim/_build/linux-x86_64/release _isaac_sim
+RUN TERM=xterm ./isaaclab.sh --install
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

@@ -1,0 +1,5 @@
+.vscode/*
+workspace/*
+!workspace/go2_isaac/
+!workspace/cyclonedds.xml
+!workspace/robots/

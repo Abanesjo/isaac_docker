@@ -9,8 +9,6 @@ docker build -t "${IMAGE_NAME}" "${SCRIPT_DIR}"
 
 docker rm -f "${CONTAINER_NAME}" 2>/dev/null || true
 
-mkdir -p ~/docker/isaac-sim
-
 docker create \
     --name "${CONTAINER_NAME}" \
     --network host \
@@ -23,7 +21,7 @@ docker create \
     -v /tmp/.X11-unix:/tmp/.X11-unix \
     -v "${HOME}/.Xauthority:/root/.Xauthority:ro" \
     -v /usr/share/vulkan/icd.d/nvidia_icd.json:/etc/vulkan/icd.d/nvidia_icd.json:ro \
-    -v ~/docker/isaac-sim:/workspace:rw \
+    -v workspace:/workspace:rw \
     -v /dev/shm:/dev/shm \
     "${IMAGE_NAME}"
 
