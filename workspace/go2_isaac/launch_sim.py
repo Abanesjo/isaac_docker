@@ -29,11 +29,12 @@ SIM_DT = 1.0 / 200.0
 SIM_DEVICE = "cpu"
 ROBOT_PRIM_PATH = "/World/Robot"
 DEFAULT_ARTICULATION_PRIM_PATH = "/World/Robot/base"
-DEFAULT_CHASSIS_PRIM_PATH = "/World/Robot/base"
 
 TOPIC_JOINT_STATES = "/joint_states"
 TOPIC_JOINT_COMMAND = "/joint_commands"
-TOPIC_ODOM = "/odom"
+TOPIC_IMU = "/imu"
+IMU_FRAME_ID = "base"
+IMU_SENSOR_SUBPATH = "/base/imu/Imu_Sensor"
 
 BEST_EFFORT_QOS = json.dumps(
     {
@@ -130,16 +131,15 @@ def resolve_articulation_prim_path_fallback() -> str:
     )
 
 
-def resolve_chassis_prim_path_fallback() -> str:
+def resolve_imu_prim_path() -> str:
+    imu_prim_path = ROBOT_PRIM_PATH + IMU_SENSOR_SUBPATH
     stage = omni.usd.get_context().get_stage()
-    if stage.GetPrimAtPath(DEFAULT_CHASSIS_PRIM_PATH).IsValid():
-        return DEFAULT_CHASSIS_PRIM_PATH
-    if stage.GetPrimAtPath(ROBOT_PRIM_PATH).IsValid():
-        return ROBOT_PRIM_PATH
-    raise RuntimeError(f"Failed to resolve chassis prim from '{DEFAULT_CHASSIS_PRIM_PATH}' or '{ROBOT_PRIM_PATH}'.")
+    if not stage.GetPrimAtPath(imu_prim_path).IsValid():
+        raise RuntimeError(f"Failed to resolve IMU prim at '{imu_prim_path}'.")
+    return imu_prim_path
 
 
-def create_ros_action_graph(articulation_prim_path: str, chassis_prim_path: str) -> None:
+def create_ros_action_graph(articulation_prim_path: str, imu_prim_path: str) -> None:
     og.Controller.edit(
         {"graph_path": "/ActionGraph", "evaluator_name": "execution"},
         {
@@ -149,23 +149,22 @@ def create_ros_action_graph(articulation_prim_path: str, chassis_prim_path: str)
                 ("Context", "isaacsim.ros2.bridge.ROS2Context"),
                 ("PublishJointState", "isaacsim.ros2.bridge.ROS2PublishJointState"),
                 ("SubscribeJointState", "isaacsim.ros2.bridge.ROS2SubscribeJointState"),
-                ("ComputeOdometry", "isaacsim.core.nodes.IsaacComputeOdometry"),
-                ("PublishOdometry", "isaacsim.ros2.bridge.ROS2PublishOdometry"),
+                ("ReadIMU", "isaacsim.sensors.physics.IsaacReadIMU"),
+                ("PublishIMU", "isaacsim.ros2.bridge.ROS2PublishImu"),
             ],
             og.Controller.Keys.CONNECT: [
                 ("OnPlaybackTick.outputs:tick", "PublishJointState.inputs:execIn"),
                 ("OnPlaybackTick.outputs:tick", "SubscribeJointState.inputs:execIn"),
-                ("OnPlaybackTick.outputs:tick", "ComputeOdometry.inputs:execIn"),
-                ("ComputeOdometry.outputs:execOut", "PublishOdometry.inputs:execIn"),
+                ("OnPlaybackTick.outputs:tick", "ReadIMU.inputs:execIn"),
+                ("ReadIMU.outputs:execOut", "PublishIMU.inputs:execIn"),
                 ("ReadSimTime.outputs:simulationTime", "PublishJointState.inputs:timeStamp"),
-                ("ReadSimTime.outputs:simulationTime", "PublishOdometry.inputs:timeStamp"),
+                ("ReadSimTime.outputs:simulationTime", "PublishIMU.inputs:timeStamp"),
                 ("Context.outputs:context", "PublishJointState.inputs:context"),
                 ("Context.outputs:context", "SubscribeJointState.inputs:context"),
-                ("Context.outputs:context", "PublishOdometry.inputs:context"),
-                ("ComputeOdometry.outputs:position", "PublishOdometry.inputs:position"),
-                ("ComputeOdometry.outputs:orientation", "PublishOdometry.inputs:orientation"),
-                ("ComputeOdometry.outputs:linearVelocity", "PublishOdometry.inputs:linearVelocity"),
-                ("ComputeOdometry.outputs:angularVelocity", "PublishOdometry.inputs:angularVelocity"),
+                ("Context.outputs:context", "PublishIMU.inputs:context"),
+                ("ReadIMU.outputs:linAcc", "PublishIMU.inputs:linearAcceleration"),
+                ("ReadIMU.outputs:angVel", "PublishIMU.inputs:angularVelocity"),
+                ("ReadIMU.outputs:orientation", "PublishIMU.inputs:orientation"),
             ],
             og.Controller.Keys.SET_VALUES: [
                 ("PublishJointState.inputs:topicName", TOPIC_JOINT_STATES),
@@ -175,13 +174,12 @@ def create_ros_action_graph(articulation_prim_path: str, chassis_prim_path: str)
                 ("SubscribeJointState.inputs:topicName", TOPIC_JOINT_COMMAND),
                 ("SubscribeJointState.inputs:queueSize", 1),
                 ("SubscribeJointState.inputs:qosProfile", BEST_EFFORT_QOS),
-                ("ComputeOdometry.inputs:chassisPrim", [usdrt.Sdf.Path(chassis_prim_path)]),
-                ("PublishOdometry.inputs:topicName", TOPIC_ODOM),
-                ("PublishOdometry.inputs:queueSize", 1),
-                ("PublishOdometry.inputs:qosProfile", BEST_EFFORT_QOS),
-                ("PublishOdometry.inputs:odomFrameId", "odom"),
-                ("PublishOdometry.inputs:chassisFrameId", "base"),
-                ("PublishOdometry.inputs:publishRawVelocities", False),
+                ("ReadIMU.inputs:imuPrim", [usdrt.Sdf.Path(imu_prim_path)]),
+                ("ReadIMU.inputs:readGravity", True),
+                ("PublishIMU.inputs:topicName", TOPIC_IMU),
+                ("PublishIMU.inputs:frameId", IMU_FRAME_ID),
+                ("PublishIMU.inputs:queueSize", 1),
+                ("PublishIMU.inputs:qosProfile", BEST_EFFORT_QOS),
             ],
         },
     )
@@ -239,11 +237,9 @@ def main() -> None:
     if articulation_prim_path is None:
         articulation_prim_path = resolve_articulation_prim_path_fallback()
 
-    chassis_prim_path = articulation_prim_path
-    if not omni.usd.get_context().get_stage().GetPrimAtPath(chassis_prim_path).IsValid():
-        chassis_prim_path = resolve_chassis_prim_path_fallback()
+    imu_prim_path = resolve_imu_prim_path()
 
-    create_ros_action_graph(articulation_prim_path, chassis_prim_path)
+    create_ros_action_graph(articulation_prim_path, imu_prim_path)
 
     leg_joint_ids = find_leg_joint_ids(robot)
     stand_target = robot.data.default_joint_pos[:, leg_joint_ids].clone()
@@ -258,8 +254,8 @@ def main() -> None:
     print(f"[INFO] Robot prim: {ROBOT_PRIM_PATH}")
     print(f"[INFO] Simulation device: requested={SIM_DEVICE}, runtime={sim.device}")
     print(f"[INFO] Articulation prim for control/joint states: {articulation_prim_path}")
-    print(f"[INFO] Chassis prim for odometry: {chassis_prim_path}")
-    print(f"[INFO] ROS topics: {TOPIC_JOINT_STATES}, {TOPIC_ODOM}, {TOPIC_JOINT_COMMAND}")
+    print(f"[INFO] IMU prim: {imu_prim_path}")
+    print(f"[INFO] ROS topics: {TOPIC_JOINT_STATES}, {TOPIC_IMU}, {TOPIC_JOINT_COMMAND}")
     print("[INFO] Applying /joint_command in Python through IsaacLab actuators (position targets).")
     print("[INFO] Default stand target is held until /joint_command updates targets.")
 
