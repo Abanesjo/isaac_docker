@@ -21,7 +21,7 @@ docker create \
     -v /tmp/.X11-unix:/tmp/.X11-unix \
     -v "${HOME}/.Xauthority:/root/.Xauthority:ro" \
     -v /usr/share/vulkan/icd.d/nvidia_icd.json:/etc/vulkan/icd.d/nvidia_icd.json:ro \
-    -v workspace:/workspace:rw \
+    -v "${SCRIPT_DIR}/workspace:/workspace" \
     -v /dev/shm:/dev/shm \
     "${IMAGE_NAME}"
 

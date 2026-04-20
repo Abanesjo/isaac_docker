@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from isaaclab.app import AppLauncher
@@ -22,7 +23,7 @@ from isaacsim.core.utils.extensions import enable_extension
 
 
 ROOT_DIR = Path(__file__).resolve().parent
-USD_PATH = ROOT_DIR / "usd" / "go2_pendulum.usd"
+USD_PATH = ROOT_DIR / "usd" / "go2_pendulum_realistic.usd"
 
 SIM_DT = 1.0 / 200.0
 SIM_DEVICE = "cpu"
@@ -31,8 +32,21 @@ DEFAULT_ARTICULATION_PRIM_PATH = "/World/Robot/base"
 DEFAULT_CHASSIS_PRIM_PATH = "/World/Robot/base"
 
 TOPIC_JOINT_STATES = "/joint_states"
-TOPIC_JOINT_COMMAND = "/joint_command"
+TOPIC_JOINT_COMMAND = "/joint_commands"
 TOPIC_ODOM = "/odom"
+
+BEST_EFFORT_QOS = json.dumps(
+    {
+        "history": "keepLast",
+        "depth": 1,
+        "reliability": "bestEffort",
+        "durability": "volatile",
+        "deadline": 0.0,
+        "lifespan": 0.0,
+        "liveliness": "systemDefault",
+        "leaseDuration": 0.0,
+    }
+)
 
 
 def make_physics_material_cfg() -> sim_utils.RigidBodyMaterialCfg:
@@ -156,12 +170,15 @@ def create_ros_action_graph(articulation_prim_path: str, chassis_prim_path: str)
             og.Controller.Keys.SET_VALUES: [
                 ("PublishJointState.inputs:topicName", TOPIC_JOINT_STATES),
                 ("PublishJointState.inputs:queueSize", 1),
+                ("PublishJointState.inputs:qosProfile", BEST_EFFORT_QOS),
                 ("PublishJointState.inputs:targetPrim", [usdrt.Sdf.Path(articulation_prim_path)]),
                 ("SubscribeJointState.inputs:topicName", TOPIC_JOINT_COMMAND),
                 ("SubscribeJointState.inputs:queueSize", 1),
+                ("SubscribeJointState.inputs:qosProfile", BEST_EFFORT_QOS),
                 ("ComputeOdometry.inputs:chassisPrim", [usdrt.Sdf.Path(chassis_prim_path)]),
                 ("PublishOdometry.inputs:topicName", TOPIC_ODOM),
                 ("PublishOdometry.inputs:queueSize", 1),
+                ("PublishOdometry.inputs:qosProfile", BEST_EFFORT_QOS),
                 ("PublishOdometry.inputs:odomFrameId", "odom"),
                 ("PublishOdometry.inputs:chassisFrameId", "base"),
                 ("PublishOdometry.inputs:publishRawVelocities", False),
