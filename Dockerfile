@@ -45,5 +45,7 @@ RUN TERM=xterm ./isaaclab.sh --install
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+WORKDIR /root/isaacsim
+
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["sleep", "infinity"]
