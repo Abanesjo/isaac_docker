@@ -2,8 +2,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-IMAGE_NAME="isaac-sim:6.0-dev"
-CONTAINER_NAME="isaac-sim"
+IMAGE_NAME="isaac_sim:5.1"
+CONTAINER_NAME="isaac_sim"
 
 docker build -t "${IMAGE_NAME}" "${SCRIPT_DIR}"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONTAINER_NAME="isaac-sim"
+CONTAINER_NAME="isaac_sim"
 
 xhost +local:docker 2>/dev/null || true
 
